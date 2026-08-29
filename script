@@ -1,0 +1,86 @@
+using UnityEngine;
+using UnityEngine.UI;
+
+public class HealthMenu : MonoBehaviour
+{
+    [Header("References")]
+    public PlayerHealth player;
+
+    [Header("UI")]
+    public Text hpText;           // shows current hp
+    public Slider regenSlider;    // adjust regen per second
+    public Text regenValueText;
+    public Slider delaySlider;    // adjust regen delay
+    public Text delayValueText;
+    public Toggle regenToggle;
+    public Button damageButton;   // apply damage
+    public Button healButton;     // apply heal
+
+    void Start()
+    {
+        if (player == null)
+        {
+            Debug.LogError("HealthMenu: Player reference is missing.");
+            enabled = false;
+            return;
+        }
+
+        // Subscribe to HP changes
+        player.onHealthChanged.AddListener(OnHealthChanged);
+        OnHealthChanged(player.CurrentHP);
+
+        // Setup regen slider
+        if (regenSlider != null)
+        {
+            regenSlider.minValue = 0f;
+            regenSlider.maxValue = 50f;
+            regenSlider.value = player.regenPerSecond;
+            regenSlider.onValueChanged.AddListener(OnRegenSliderChanged);
+            OnRegenSliderChanged(regenSlider.value);
+        }
+
+        // Setup delay slider
+        if (delaySlider != null)
+        {
+            delaySlider.minValue = 0f;
+            delaySlider.maxValue = 10f;
+            delaySlider.value = player.regenDelay;
+            delaySlider.onValueChanged.AddListener(OnDelaySliderChanged);
+            OnDelaySliderChanged(delaySlider.value);
+        }
+
+        // Toggle
+        if (regenToggle != null)
+        {
+            regenToggle.isOn = player.regenEnabled;
+            regenToggle.onValueChanged.AddListener(OnToggleChanged);
+        }
+
+        // Buttons
+        if (damageButton != null) damageButton.onClick.AddListener(() => player.TakeDamage(10f));
+        if (healButton != null) healButton.onClick.AddListener(() => player.HealInstant(10f));
+    }
+
+    void OnHealthChanged(float hp)
+    {
+        if (hpText != null)
+            hpText.text = $"HP: {Mathf.CeilToInt(hp)}/{Mathf.CeilToInt(player.maxHP)}";
+    }
+
+    void OnRegenSliderChanged(float v)
+    {
+        player.SetRegenPerSecond(v);
+        if (regenValueText != null) regenValueText.text = $"Regen: {v:F1}/s";
+    }
+
+    void OnDelaySliderChanged(float v)
+    {
+        player.SetRegenDelay(v);
+        if (delayValueText != null) delayValueText.text = $"Delay: {v:F1}s";
+    }
+
+    void OnToggleChanged(bool v)
+    {
+        player.SetRegenEnabled(v);
+    }
+}
