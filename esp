@@ -1,0 +1,119 @@
+-- LocalScript (đặt vào StarterPlayer -> StarterPlayerScripts)
+-- LƯU Ý: Chỉ dùng trong game bạn sở hữu / có quyền chỉnh sửa.
+
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local Workspace = game:GetService("Workspace")
+
+-- Tạo GUI đơn giản
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "DevToolsGUI"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = LocalPlayer:WaitForChild("PlayerGui")
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 200, 0, 100)
+frame.Position = UDim2.new(0, 10, 0, 10)
+frame.BackgroundTransparency = 0.35
+frame.Parent = screenGui
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -10, 0, 25)
+title.Position = UDim2.new(0, 5, 0, 5)
+title.Text = "Dev Tools"
+title.BackgroundTransparency = 1
+title.TextScaled = true
+title.Parent = frame
+
+local toggleBtn = Instance.new("TextButton")
+toggleBtn.Size = UDim2.new(1, -10, 0, 30)
+toggleBtn.Position = UDim2.new(0, 5, 0, 35)
+toggleBtn.Text = "ESP: OFF"
+toggleBtn.Parent = frame
+
+-- State & storage
+local espEnabled = false
+local highlights = {} -- map character -> Highlight
+
+local function makeHighlightForCharacter(character, color)
+    if not character or highlights[character] then return end
+    -- Highlight instance (client-side visual)
+    local h = Instance.new("Highlight")
+    h.Name = "DevHighlight"
+    h.Adornee = character -- can also set to specific part like character:FindFirstChild("Head")
+    h.FillTransparency = 0.8
+    h.OutlineColor = color or Color3.fromRGB(255, 0, 0)
+    h.OutlineTransparency = 0.6
+    h.Parent = Workspace -- parent vào Workspace; client-only effect
+    highlights[character] = h
+end
+
+local function removeHighlightForCharacter(character)
+    local h = highlights[character]
+    if h and h.Parent then
+        h:Destroy()
+    end
+    highlights[character] = nil
+end
+
+local function enableESP()
+    if espEnabled then return end
+    espEnabled = true
+    toggleBtn.Text = "ESP: ON"
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer and p.Character then
+            makeHighlightForCharacter(p.Character, Color3.fromRGB(255, 100, 100))
+        end
+    end
+end
+
+local function disableESP()
+    if not espEnabled then return end
+    espEnabled = false
+    toggleBtn.Text = "ESP: OFF"
+    for char, _ in pairs(highlights) do
+        removeHighlightForCharacter(char)
+    end
+end
+
+-- Toggle button
+toggleBtn.MouseButton1Click:Connect(function()
+    if espEnabled then
+        disableESP()
+    else
+        enableESP()
+    end
+end)
+
+-- React to players/characters
+Players.PlayerAdded:Connect(function(p)
+    if p == LocalPlayer then return end
+    p.CharacterAdded:Connect(function(char)
+        if espEnabled then
+            -- đợi character load
+            makeHighlightForCharacter(char)
+        end
+        -- remove highlight khi character chết/thoát
+        char.AncestryChanged:Connect(function(_, parent)
+            if not parent then
+                removeHighlightForCharacter(char)
+            end
+        end)
+    end)
+end)
+
+Players.PlayerRemoving:Connect(function(p)
+    if p.Character then
+        removeHighlightForCharacter(p.Character)
+    end
+end)
+
+-- Init cho các player đã có sẵn
+for _, p in ipairs(Players:GetPlayers()) do
+    if p ~= LocalPlayer and p.Character then
+        -- kết nối để xoá khi character bị gỡ
+        p.Character.AncestryChanged:Connect(function(_, parent)
+            if not parent then removeHighlightForCharacter(p.Character) end
+        end)
+    end
+end
